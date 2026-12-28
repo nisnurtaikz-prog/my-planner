@@ -219,7 +219,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     final pal = context.pal;
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('AI-ассистент · {0}', [_ai.active.title.split(' ').first])),
+        title: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('AI-ассистент · {0}', [_ai.active.title.split(' ').first]))),
         actions: [
           IconButton(
             tooltip: tr('Новый чат'),
