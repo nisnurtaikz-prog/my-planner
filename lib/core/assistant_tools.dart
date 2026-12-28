@@ -158,6 +158,8 @@ String assistantSystem(LocalDate today) => '''
 - Задача с днём без явного «создай/қос/жаңа/новую» («Встречаны четвергке қой», «поставь отчёт на среду») — это перенос:
   update_task с task; создавай, только если ответ «не найдена». Не создавай дубль существующей задачи.
 - Удаляй только по явной просьбе.
+- overdue: true — срок задачи прошёл, но она не сделана и висит в «Сегодня». На вопрос о сегодняшнем дне назови и такие,
+  отдельно: «просрочено» / «мерзімі өткен».
 - Сообщение часто надиктовано голосом и может быть распознано с ошибками. Если фраза бессвязна, не похожа на просьбу
   или непонятно, что сделать («Елтингейт, Ньеба», «Сегодня у нас есть гребень»), — ничего не создавай и не меняй,
   коротко переспроси на языке пользователя. Набор случайных слов — не название задачи.
@@ -208,6 +210,18 @@ List<Task> findTasks(Store s, Map<String, Object?> q) {
     }
   }
   return byId.values.take(50).toList();
+}
+
+/// Ответ find_tasks. Период с сегодняшнего дня — как раздел «Сегодня»: вместе с просроченными (overdue).
+List<Map<String, Object?>> findTasksJson(Store s, Map<String, Object?> q, LocalDate today) {
+  bool overdue(Task t) =>
+      t.date != null && (t.spanEnd ?? t.date!).isBefore(today) && t.status == TaskStatus.open && !t.doneToday;
+  final found = [
+    if (_parseDate(q['date_from']) == today)
+      ...findTasks(s, {...q, 'date_from': null, 'date_to': '${today.addDays(-1)}'}).where(overdue),
+    ...findTasks(s, q),
+  ];
+  return [for (final t in found) {...taskJson(s, t), if (overdue(t)) 'overdue': true}];
 }
 
 /// Слова без окончаний: модель пишет название в падеже («перенеси Яполку», «звонок маме»).

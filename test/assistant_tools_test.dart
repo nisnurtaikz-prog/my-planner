@@ -59,6 +59,21 @@ void main() {
     expect(tasksByNames(dup, 'отчёт').single.title, 'Отчёт');
   });
 
+  test('find_tasks с сегодня: просроченные вместе с сегодняшними и помечены', () {
+    final st = Store(tasks: [
+      Task(title: 'Старая', date: mon),
+      Task(title: 'Идёт', date: mon, endDate: wed),
+      Task(title: 'Сделана', date: mon, status: TaskStatus.done),
+      Task(title: 'Сегодня', date: wed),
+      Task(title: 'Позже', date: wed.addDays(1)),
+    ]);
+    List<(Object?, Object?)> f(LocalDate from, LocalDate to) =>
+        [for (final t in findTasksJson(st, {'date_from': '$from', 'date_to': '$to'}, wed)) (t['title'], t['overdue'])];
+    expect(f(wed, wed), [('Старая', true), ('Идёт', null), ('Сегодня', null)]);
+    expect(f(wed.addDays(1), wed.addDays(1)), [('Позже', null)]); // на другой день просроченных нет
+    expect(f(mon, wed), [('Старая', true), ('Идёт', null), ('Сегодня', null)]); // без повторов
+  });
+
   test('find_tasks: казахские окончания', () {
     final kz = Store(tasks: [Task(title: 'Кездесу ұйымдастыру', date: mon), Task(title: 'Жиналыс', date: mon)]);
     List<String> f(String q) => findTasks(kz, {'query': q}).map((t) => t.title).toList();

@@ -95,8 +95,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
       });
 
   Future<void> _undo(AssistantAction a) async {
-    await widget.app.run(a.undo);
-    if (mounted) setState(() => a.undone = true);
+    await _ai.undo(a);
+    if (mounted) setState(() {});
   }
 
   Future<void> _useProvider(AiProvider p) async {
@@ -159,8 +159,11 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   /// Провайдер и его ключ. Смена провайдера начинает новый чат: истории разных API несовместимы.
-  Future<void> _editKey() async {
-    var p = _ai.provider;
+  /// Ключи — для тех, у кого нет подписки: спрятаны в «Дополнительно» ([keys] — сразу раскрыто).
+  Future<void> _editKey({bool keys = false}) async {
+    var p = _hasKey == true ? _ai.provider : AiProvider.chatgpt;
+    if (keys && p == AiProvider.chatgpt) p = AiProvider.groq;
+    var more = p != AiProvider.chatgpt;
     final signedIn = await Assistant.readKey(AiProvider.chatgpt) != null;
     if (!mounted) return;
     final c = TextEditingController();
@@ -169,15 +172,16 @@ class _AssistantScreenState extends State<AssistantScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
           scrollable: true,
-          title: Text(tr('Модель и ключ')),
+          title: Text(tr('Подключение ассистента')),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final x in AiProvider.values)
+            for (final x in more ? AiProvider.values : const [AiProvider.chatgpt])
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(x == p ? LucideIcons.circleCheck : LucideIcons.circle, color: x == p ? context.accent : null),
                 title: Text(x.title),
                 onTap: () => set(() => p = x),
               ),
+            if (!more) TextButton(onPressed: () => set(() => more = true), child: Text(tr('Дополнительно: API-ключ'))),
             if (p != AiProvider.chatgpt) TextField(controller: c, obscureText: true, decoration: InputDecoration(hintText: tr('API-ключ (пусто — не менять)'))),
             const SizedBox(height: 12),
             Text(p == AiProvider.chatgpt ? tr('{0}\nСообщения и задачи, которые найдёт ассистент, отправляются OpenAI; задачи под паролем — никогда.', [tr(p.hint)]) : tr('{0}\nКлюч хранится только на телефоне. Сообщения и задачи, которые найдёт ассистент, '
@@ -227,7 +231,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                       _msgs.clear();
                     }),
           ),
-          IconButton(tooltip: tr('Модель и ключ'), icon: const Icon(LucideIcons.keyRound), onPressed: _busy || _signingIn ? null : _editKey),
+          IconButton(tooltip: tr('Подключение ассистента'), icon: const Icon(LucideIcons.settings2), onPressed: _busy || _signingIn ? null : _editKey),
         ],
       ),
       body: switch (_hasKey) {
@@ -262,7 +266,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
                   label: Text(tr('Войти через ChatGPT')),
                 ),
                 TextButton(onPressed: () => _signIn(other: true), child: Text(tr('Другой аккаунт ChatGPT'))),
-                TextButton(onPressed: _editKey, child: Text(tr('Указать API-ключ'))),
+                TextButton(onPressed: () => _editKey(keys: true), child: Text(tr('Дополнительно: API-ключ'))),
               ]),
             ),
           ),

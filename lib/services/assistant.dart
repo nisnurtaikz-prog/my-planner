@@ -102,20 +102,34 @@ class Assistant {
   /// Кто отвечает сейчас.
   AiProvider get active => _fallback ?? provider;
 
+  final _undone = <String>[]; // отменённое кнопкой — модель узнаёт со следующим сообщением
+
+  Future<void> undo(AssistantAction a) async {
+    await app.run(a.undo);
+    a.undone = true;
+    _undone.add(a.label);
+  }
+
   void reset() {
+    _undone.clear();
     _b = null;
     _fallback = null;
   }
 
   /// Groq исчерпал лимит — то же сообщение уходит в Gemini (если есть его ключ); сделанное до лимита он не повторяет.
-  Future<AssistantReply> send(String text) async {
+  Future<AssistantReply> send(String message) async {
+    final told = _undone.length;
+    final text = undoneText(message, _undone);
     try {
-      return await _send(active, text);
+      final r = await _send(active, text);
+      _undone.removeRange(0, told); // при ошибке ход в историю не попал — скажем в следующий раз
+      return r;
     } on AssistantError catch (e) {
       if (e.status != 429 || active != AiProvider.groq || await readKey(AiProvider.gemini) == null) return _partial(e, const []);
       _fallback = AiProvider.gemini;
       try {
         final r = await _send(AiProvider.gemini, handoffText(text, [for (final a in e.done) a.label]));
+        _undone.removeRange(0, told);
         return AssistantReply('Лимит Groq исчерпан — отвечает Gemini.\n${r.text}', [...e.done, ...r.actions]);
       } on AssistantError catch (g) {
         return _partial(g, e.done);
@@ -198,7 +212,7 @@ class Assistant {
     final s = app.store;
     switch (name) {
       case 'find_tasks':
-        return (jsonEncode([for (final t in findTasks(s, input)) taskJson(s, t)]), null);
+        return (jsonEncode(findTasksJson(s, input, app.today)), null);
       case 'list_projects':
         final ps = s.projects.where((p) => p.deletedAt == null && p.archivedAt == null);
         return (jsonEncode([for (final p in ps) {'id': p.id, 'title': p.title}]), null);
@@ -248,6 +262,11 @@ class Assistant {
     if (p == null || p.deletedAt != null) throw AssistantError('проект $id не найден — возьми id из list_projects');
   }
 }
+
+/// Сообщение с пометкой, что пользователь отменил кнопкой: иначе модель считает свои действия в силе.
+String undoneText(String text, List<String> undone) => undone.isEmpty
+    ? text
+    : '(Пользователь отменил кнопкой: ${undone.join('; ')}. Этих изменений больше нет, всё как до них.)\n\n$text';
 
 /// Просьба для запасной модели, когда часть уже сделала первая: без этого Gemini создаст те же задачи второй раз.
 String handoffText(String text, List<String> done) => done.isEmpty
