@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../core/cal_sync.dart' show CalLink;
 import '../core/dates.dart';
+import '../core/i18n.dart';
 import '../core/model.dart';
 import '../core/recurrence.dart';
 import '../core/store.dart';
@@ -98,6 +99,7 @@ class Repo {
       for (final r in await db.query('saved_filters')) r['id'] as String: (title: r['title'] as String, query: r['query'] as String)
     };
     final settings = {for (final r in await db.query('settings')) r['k'] as String: r['v'] as String};
+    lang = settings['lang'] ?? 'ru'; // здесь, а не в UI: виджеты и напоминания обновляются и в фоне, без экранов
     final columns = <String, List<BoardColumn>>{};
     for (final r in await db.query('board_columns', orderBy: 'sort')) {
       final c = BoardColumn.fromMap(r);

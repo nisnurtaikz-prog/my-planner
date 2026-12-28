@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_planner/core/cal_sync.dart';
 import 'package:my_planner/core/dates.dart';
 import 'package:my_planner/core/kanban.dart';
+import 'package:my_planner/core/i18n.dart';
 import 'package:my_planner/core/model.dart';
 import 'package:my_planner/core/project_tree.dart';
 import 'package:my_planner/core/recurrence.dart';
@@ -34,6 +35,13 @@ void main() {
 
   test('миграции: версия схемы = числу миграций', () async {
     expect(await repo.schemaVersion, migrations.length);
+  });
+
+  test('язык ставится при чтении базы — и в фоне, без экранов', () async {
+    addTearDown(() => lang = 'ru');
+    await repo.setSetting('lang', 'kk');
+    await repo.load();
+    expect(lang, 'kk');
   });
 
   test('журнал уведомлений хранит 30 дней', () async {

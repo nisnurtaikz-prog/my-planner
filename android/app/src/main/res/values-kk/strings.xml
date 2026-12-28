@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_search">Жылдам іздеу</string>
+    <string name="sc_plans">Жоспарлар</string>
+    <string name="sc_add">Жаңа тапсырма</string>
+    <string name="w_list">Тапсырмалар тізімі</string>
+    <string name="w_voice">Дауыспен енгізу</string>
+    <string name="w_status">Күн күйі</string>
+    <string name="w_habits">Барлық әдеттер</string>
+</resources>

@@ -3,4 +3,9 @@
     <string name="sc_search">Быстрый поиск</string>
     <string name="sc_plans">Планы</string>
     <string name="sc_add">Новая задача</string>
+    <!-- названия в системном списке виджетов: на языке телефона, а не приложения -->
+    <string name="w_list">Список задач</string>
+    <string name="w_voice">Голосовой ввод</string>
+    <string name="w_status">Статус дня</string>
+    <string name="w_habits">Все привычки</string>
 </resources>

@@ -77,19 +77,19 @@
             </intent-filter>
         </receiver>
         <!-- Виджеты рабочего стола (TaskListWidget.kt); фоновые клики — через home_widget, только наши PendingIntent -->
-        <receiver android:name=".TaskListWidget" android:label="Список задач" android:exported="true">
+        <receiver android:name=".TaskListWidget" android:label="@string/w_list" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_list_info"/>
         </receiver>
-        <receiver android:name=".VoiceWidget" android:label="Голосовой ввод" android:exported="true">
+        <receiver android:name=".VoiceWidget" android:label="@string/w_voice" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_voice_info"/>
         </receiver>
-        <receiver android:name=".DayStatusWidget" android:label="Статус дня" android:exported="true">
+        <receiver android:name=".DayStatusWidget" android:label="@string/w_status" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_status_info"/>
         </receiver>
-        <receiver android:name=".HabitsWidget" android:label="Все привычки" android:exported="true">
+        <receiver android:name=".HabitsWidget" android:label="@string/w_habits" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_habits_info"/>
         </receiver>

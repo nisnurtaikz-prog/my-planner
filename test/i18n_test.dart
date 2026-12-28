@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:my_planner/core/dates.dart';
 import 'package:my_planner/core/i18n.dart';
 import 'package:my_planner/core/i18n_kk.dart';
+import 'package:my_planner/core/widget_data.dart';
 
 /// Все tr('…') в lib — значения строк Dart после склейки смежных литералов.
 Set<String> trKeys() {
@@ -31,6 +32,13 @@ void main() {
     for (final w in [...ruWeekdaysShort, ...ruWeekdaysFull, ...ruMonthsShort, ...ruMonthsNom, ...ruMonthsGen]) {
       expect(kk.containsKey(w), isTrue, reason: w);
     }
+  });
+
+  test('виджеты: каждый текст из Kotlin приходит переведённым', () {
+    final kt = File('android/app/src/main/kotlin/dev/myplanner/my_planner/TaskListWidget.kt').readAsStringSync();
+    final used = {for (final m in RegExp(r'tr\([^"\n]*"([^"]+)"\)').allMatches(kt)) m[1]!};
+    expect(used, widgetTexts.toSet());
+    expect(widgetTexts.where((t) => !kk.containsKey(t)), isEmpty);
   });
 
   test('tr: подстановки и откат на русский', () {

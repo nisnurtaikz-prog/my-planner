@@ -17,6 +17,7 @@ import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetPlugin
 import es.antonborri.home_widget.HomeWidgetProvider
 import org.json.JSONArray
+import org.json.JSONObject
 
 /** Вид виджетов (Настройки → Виджеты): тема system|light|dark и прозрачность фона, общие для всех. */
 object WidgetStyle {
@@ -39,6 +40,10 @@ object WidgetStyle {
         v.setInt(R.id.widget_bg, "setColorFilter", c.bg)
         v.setInt(R.id.widget_bg, "setImageAlpha", 255 * (100 - num(d, "alpha", 5).coerceIn(0, 80)) / 100)
     }
+
+    /** Текст на языке приложения (он может отличаться от системного): перевод присылает HomeWidgets.push, нет его — русский. */
+    fun tr(d: SharedPreferences, ru: String): String =
+        try { JSONObject(d.getString("texts", "{}")!!).optString(ru, ru) } catch (e: Exception) { ru }
 
     fun json(d: SharedPreferences, k: String) = try { JSONArray(d.getString(k, "[]")) } catch (e: Exception) { JSONArray() }
 
@@ -67,6 +72,7 @@ object WidgetStyle {
         // Просроченные — время/дата красным, как в списке приложения.
         v.setTextColor(R.id.item_time, if (t.optBoolean("late")) Color.parseColor("#E5534B") else c.muted)
         v.setInt(R.id.item_check, "setColorFilter", c.muted)
+        v.setContentDescription(R.id.item_check, tr(HomeWidgetPlugin.getData(ctx), "Выполнить"))
         v.setOnClickFillInIntent(R.id.item_check, Intent().setData(Uri.parse("myplanner://done?id=" + Uri.encode(t.optString("id")))))
         return v
     }
@@ -83,6 +89,7 @@ object WidgetStyle {
             else -> R.drawable.ic_widget_circle
         })
         v.setInt(R.id.item_check, "setColorFilter", if (state == 0) c.muted else h.optLong("color").toInt())
+        v.setContentDescription(R.id.item_check, tr(HomeWidgetPlugin.getData(ctx), "Отметить привычку"))
         v.setOnClickFillInIntent(R.id.item_check, Intent().setData(Uri.parse("myplanner://habit?id=" + Uri.encode(h.optString("id")))))
         return v
     }
@@ -106,6 +113,8 @@ class TaskListWidget : HomeWidgetProvider() {
             val v = RemoteViews(context.packageName, R.layout.widget_list)
             WidgetStyle.background(v, c, widgetData)
             v.setTextViewText(R.id.widget_title, widgetData.getString("listTitle", "Сегодня"))
+            v.setTextViewText(R.id.widget_empty, WidgetStyle.tr(widgetData, "На сегодня всё выполнено"))
+            v.setContentDescription(R.id.widget_add, WidgetStyle.tr(widgetData, "Новая задача"))
             v.setTextColor(R.id.widget_title, c.text)
             v.setTextColor(R.id.widget_empty, c.muted)
             v.setInt(R.id.widget_add, "setColorFilter", c.text)
@@ -147,6 +156,7 @@ class TaskListService : RemoteViewsService() {
 class VoiceWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val v = RemoteViews(context.packageName, R.layout.widget_voice)
+        v.setContentDescription(R.id.widget_voice, WidgetStyle.tr(HomeWidgetPlugin.getData(context), "Голосовой ввод"))
         v.setOnClickPendingIntent(R.id.widget_voice, WidgetStyle.open(context, "myplanner://voice"))
         appWidgetManager.updateAppWidget(appWidgetIds, v)
     }
@@ -163,9 +173,10 @@ class DayStatusWidget : HomeWidgetProvider() {
         WidgetStyle.background(v, c, widgetData)
         v.setTextViewText(R.id.status_date, (widgetData.getString("statusDate", "") ?: "").replaceFirstChar { it.uppercase() })
         v.setTextColor(R.id.status_date, c.muted)
-        v.setTextViewText(R.id.status_tasks, if (done) "На сегодня все выполнено. Так держать!" else "Задачи: $tasks")
+        v.setTextViewText(R.id.status_tasks, if (done) WidgetStyle.tr(widgetData, "На сегодня все выполнено. Так держать!")
+            else WidgetStyle.tr(widgetData, "Задачи: {0}").replace("{0}", "$tasks"))
         v.setTextColor(R.id.status_tasks, c.text)
-        v.setTextViewText(R.id.status_habits, "Привычки: $habits")
+        v.setTextViewText(R.id.status_habits, WidgetStyle.tr(widgetData, "Привычки: {0}").replace("{0}", "$habits"))
         v.setTextColor(R.id.status_habits, c.text)
         v.setViewVisibility(R.id.status_habits, if (done) android.view.View.GONE else android.view.View.VISIBLE)
         v.setOnClickPendingIntent(R.id.widget_root, WidgetStyle.open(context, "myplanner://today"))
@@ -181,6 +192,8 @@ class HabitsWidget : HomeWidgetProvider() {
         for (id in appWidgetIds) {
             val v = RemoteViews(context.packageName, R.layout.widget_habits)
             WidgetStyle.background(v, c, widgetData)
+            v.setTextViewText(R.id.widget_title, WidgetStyle.tr(widgetData, "Привычки"))
+            v.setTextViewText(R.id.widget_empty, WidgetStyle.tr(widgetData, "Нет привычек"))
             v.setTextColor(R.id.widget_title, c.text)
             v.setTextColor(R.id.widget_empty, c.muted)
             v.setOnClickPendingIntent(R.id.widget_title, WidgetStyle.open(context, "myplanner://habits"))

@@ -65,7 +65,6 @@ class PlannerApp extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: app,
         builder: (_, _) {
-          lang = app.store.setting('lang', 'ru'); // до сборки дерева: tr() читает его в build
           return MaterialApp(
           title: title,
           debugShowCheckedModeBanner: false,

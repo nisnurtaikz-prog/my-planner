@@ -28,6 +28,12 @@ import 'i18n.dart';
   return today;
 }
 
+/// Постоянные тексты виджетов (WidgetStyle.tr в TaskListWidget.kt): Kotlin получает их уже переведёнными.
+const widgetTexts = [
+  'Выполнить', 'Отметить привычку', 'На сегодня всё выполнено', 'Новая задача', 'Голосовой ввод', //
+  'На сегодня все выполнено. Так держать!', 'Задачи: {0}', 'Привычки: {0}', 'Привычки', 'Нет привычек',
+];
+
 /// «Статус дня»: сколько задач «Сегодня» и привычек ещё не выполнено (частичная отметка — не выполнена).
 ({int tasks, int habits}) dayStatus(Store s, LocalDate day, {LocalTime eveningStart = const LocalTime(18, 0)}) => (
       tasks: widgetToday(s, day, eveningStart: eveningStart).length,

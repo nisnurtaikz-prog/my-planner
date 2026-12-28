@@ -8,6 +8,7 @@ import 'package:home_widget/home_widget.dart';
 import '../core/app_lock.dart';
 import '../core/dates.dart';
 import '../core/habit_stats.dart';
+import '../core/i18n.dart';
 import '../core/model.dart';
 import '../core/store.dart';
 import '../core/widget_data.dart';
@@ -20,14 +21,14 @@ import 'notifications.dart';
 /// Вид (Настройки → Виджеты): `widgetFolder` — папка списка, `widgetTheme` — system|light|dark, `widgetAlpha` — прозрачность 0…80 %.
 /// shortcut: настройки общие для всех виджетов, а не у каждого свои (как в wiki) — для своих нужен нативный экран настройки.
 class HomeWidgets {
-  static const _names = ['TaskListWidget', 'DayStatusWidget', 'HabitsWidget'];
+  static const _names = ['TaskListWidget', 'VoiceWidget', 'DayStatusWidget', 'HabitsWidget'];
 
   /// Виджеты для «Настройки → Виджеты → Установить виджет» (wiki: экран установки из приложения).
-  static const titles = {
-    'TaskListWidget': 'Список задач',
-    'VoiceWidget': 'Голосовой ввод',
-    'DayStatusWidget': 'Статус дня',
-    'HabitsWidget': 'Все привычки',
+  static Map<String, String> get titles => {
+    'TaskListWidget': tr('Список задач'),
+    'VoiceWidget': tr('Голосовой ввод'),
+    'DayStatusWidget': tr('Статус дня'),
+    'HabitsWidget': tr('Все привычки'),
   };
 
   /// Системный диалог «Добавить на главный экран» (Android 8+, если лаунчер умеет).
@@ -54,12 +55,13 @@ class HomeWidgets {
         for (final h in s.habits.where((h) => h.archivedAt == null))
           {'id': h.id, 'title': hide ? hiddenText : h.title, 'color': h.color, 'state': s.habitMarks[h.id]?[day] ?? 0},
       ];
+      await HomeWidget.saveWidgetData<String>('texts', jsonEncode({for (final t in widgetTexts) t: tr(t)}));
       await HomeWidget.saveWidgetData<String>('today', jsonEncode(items));
       await HomeWidget.saveWidgetData<String>('listTitle', list.title);
       await HomeWidget.saveWidgetData<String>('listFolder', list.folder);
       await HomeWidget.saveWidgetData<String>('theme', s.setting('widgetTheme', 'system'));
       await HomeWidget.saveWidgetData<int>('alpha', int.tryParse(s.setting('widgetAlpha', '5')) ?? 5);
-      await HomeWidget.saveWidgetData<String>('statusDate', '${ruWeekdaysFull[day.weekday - 1]}, ${day.day} ${ruMonthsGen[day.month - 1]}');
+      await HomeWidget.saveWidgetData<String>('statusDate', '${tr(ruWeekdaysFull[day.weekday - 1])}, ${day.day} ${tr(ruMonthsGen[day.month - 1])}');
       await HomeWidget.saveWidgetData<int>('statusTasks', st.tasks);
       await HomeWidget.saveWidgetData<int>('statusHabits', st.habits);
       await HomeWidget.saveWidgetData<String>('habits', jsonEncode(habits));
