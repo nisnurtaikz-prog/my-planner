@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_search">Быстрый поиск</string>
+    <string name="sc_plans">Планы</string>
+    <string name="sc_add">Новая задача</string>
+</resources>

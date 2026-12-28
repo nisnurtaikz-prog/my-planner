@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Запись фраз — казахский бенч</title>
+<style>
+  :root { color-scheme: light dark; --acc: #0a7d5a; --rec: #c0392b; }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 16px; max-width: 760px; margin-inline: auto; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  input { font: inherit; padding: 8px 10px; border: 1px solid #8888; border-radius: 8px; }
+  button { font: inherit; padding: 10px 16px; border: 1px solid #8888; border-radius: 8px; background: transparent; cursor: pointer; min-height: 44px; }
+  button.primary { background: var(--acc); color: #fff; border-color: var(--acc); }
+  button.rec { background: var(--rec); color: #fff; border-color: var(--rec); }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #3b82f6; outline-offset: 2px; }
+  .card { border: 1px solid #8886; border-radius: 12px; padding: 16px; margin: 12px 0; }
+  .cat { font-size: 13px; opacity: .75; }
+  .phrase { font-size: 24px; line-height: 1.4; margin: 8px 0 4px; }
+  .hint { font-size: 14px; opacity: .75; }
+  progress { width: 100%; height: 10px; }
+  ol { padding-left: 22px; font-size: 14px; }
+  li { cursor: pointer; padding: 2px 0; }
+  li.done::marker { content: "✓ "; color: var(--acc); }
+  li.cur { font-weight: 600; }
+  #status { min-height: 1.5em; }
+  #status.err { color: var(--rec); font-weight: 600; }
+  input[aria-invalid="true"] { border-color: var(--rec); outline: 3px solid var(--rec); }
+</style>
+</head>
+<body>
+<h1>Запись фраз для казахского бенча</h1>
+
+<div class="card">
+  <div class="row">
+    <label for="speaker">Ваше имя или код (латиницей):</label>
+    <input id="speaker" placeholder="aigerim" pattern="[a-z0-9_]+" autocomplete="off">
+  </div>
+  <p class="hint">Читайте спокойно, как обычно говорите. Не надо специально чётко. Тихая комната, телефон или ноутбук на расстоянии 20–40 см.
+    <b>Пробел</b> — начать или остановить запись, <b>→</b> — следующая фраза.
+    Ошиблись — просто перезапишите. Числа читайте так, как они написаны словами.</p>
+</div>
+
+<div class="card" aria-live="polite">
+  <div class="cat" id="cat"></div>
+  <div class="phrase" id="phrase"></div>
+  <div class="row">
+    <button id="recBtn" class="primary">● Записать</button>
+    <button id="playBtn" disabled>▶ Прослушать</button>
+    <button id="prevBtn">← Назад</button>
+    <button id="nextBtn">Дальше →</button>
+  </div>
+  <div id="status" role="status"></div>
+  <progress id="prog" max="1" value="0"></progress>
+</div>
+
+<div class="row">
+  <button id="zipBtn" class="primary" disabled>⬇ Скачать всё (ZIP)</button>
+  <span class="hint">Получившийся ZIP отправьте Нуртаю.</span>
+</div>
+
+<ol id="list"></ol>
+
+<script>
+// Фразы. id стабильны: по ним бенч сопоставляет аудио с эталоном.
+const PHRASES = [
+  // kk — чистый казахский, короткие/средние
+  ["kk01","kk","Сәлеметсіз бе, бүгін ауа райы қандай болады?"],
+  ["kk02","kk","Ертең таңертең сағат сегізде оянуым керек."],
+  ["kk03","kk","Маған жақын жердегі дәріханаға жол көрсетші."],
+  ["kk04","kk","Анама қоңырау шал."],
+  ["kk05","kk","Бүгін кешке достарыммен кездесемін."],
+  ["kk06","kk","Теледидардың дыбысын азайтшы."],
+  ["kk07","kk","Қазір сағат неше болды?"],
+  ["kk08","kk","Дүкеннен нан, сүт және жұмыртқа сатып алу керек."],
+  ["kk09","kk","Келесі аптада Алматыға пойызбен барамын."],
+  ["kk10","kk","Бөлмедегі жарықты сөндір."],
+  ["kk11","kk","Балалар мектептен қашан келеді?"],
+  ["kk12","kk","Мына хабарламаны Әсемге жібер."],
+  ["kk13","kk","Жиналыс түстен кейін сағат үште басталады."],
+  ["kk14","kk","Ұялы телефонымның заряды таусылып қалды."],
+  ["kk15","kk","Қазақ тілінде сөйлейтін бағдарлама керек."],
+  // mix — казахско-русская речь, короткие/средние
+  ["mx01","mix","Ертең сағат онда созвон бар, ссылканы жібер."],
+  ["mx02","mix","Мен қазір офистемін, отчетты кешке скинем."],
+  ["mx03","mix","Слушай, бүгінгі жиналысты отменили ма?"],
+  ["mx04","mix","Компьютер зависал, перезагрузка жасау керек."],
+  ["mx05","mix","Принтерде бумага бітіп қалды, кімге айту керек?"],
+  ["mx06","mix","Начальник айтты, дедлайн жұмаға дейін."],
+  ["mx07","mix","Короче, мен кешігемін, пробка өте көп."],
+  ["mx08","mix","Зарплата түсті ме, проверить етші."],
+  ["mx09","mix","Ватсапқа голосовое жібердім, тыңдадың ба?"],
+  ["mx10","mix","Второй этаждағы камера не работает, техникке айт."],
+  ["mx11","mix","Мына файлды флешкаға скопировать етіп бер."],
+  ["mx12","mix","Доставка қашан келеді, трек номерін тексерші."],
+  ["mx13","mix","Бүгін вообще уақытым жоқ, завтра созвонимся."],
+  ["mx14","mix","Сервер упал ма, әлде интернет жоқ па?"],
+  ["mx15","mix","Документтерді распечатать етіп, директорға апар."],
+  // long_kk — длинные, чистый казахский (15–25 слов)
+  ["lk01","long_kk","Ертең таңертең сағат тоғызда мектепте ата-аналар жиналысы болады, сондықтан барлық сынып жетекшілеріне алдын ала хабарлап, қатысуын растауды сұраңыз."],
+  ["lk02","long_kk","Өткен аптада біз жаңа бағдарламаны орнаттық, бірақ кейбір компьютерлерде ол дұрыс жұмыс істемей тұр, сол себепті техникалық бөлімге өтінім жазу керек."],
+  ["lk03","long_kk","Демалыс күндері отбасымызбен тауға шығып, таза ауада серуендеп, кешке үйге қайтып келіп, бәріміз бірге кешкі ас ішуді жоспарлап отырмыз."],
+  ["lk04","long_kk","Егер сіз бүгін кешке дейін құжаттарды жібермесеңіз, онда өтініміңіз келесі айға ауыстырылады және барлық мерзімдер қайтадан есептеледі."],
+  ["lk05","long_kk","Қаладағы жаңа кітапханада балаларға арналған тегін үйірмелер ашылды, оларда сурет салу, шахмат және ағылшын тілі сабақтары өтеді."],
+  ["lk06","long_kk","Ауа райы болжамы бойынша ертең күн суытып, қар жауады деп күтілуде, сондықтан жылы киініп, көлікпен абайлап жүріңіздер."],
+  ["lk07","long_kk","Жаңа жылдық мерекеге дайындық барысында әр сынып өз бөлмесін безендіріп, концертке арналған нөмірлерін жұма күнге дейін дайындауы тиіс."],
+  // long_mix — длинные, смешанная речь
+  ["lm01","long_mix","Короче, ертең утром сағат онда планерка болады, сен отчетты распечатать етіп, барлық сотрудниктерге раздать етіп қойшы, мен кешірек келемін."],
+  ["lm02","long_mix","Слушай, екінші корпустағы камералар вообще не работают, мүмкін коммутатор сгорел шығар, сисадминге позвонить етіп, тез арада проверить етсін."],
+  ["lm03","long_mix","Мен вчера магазинге бардым, скидка бар деп ойладым, а оказывается акция бітіп қалған екен, сондықтан ештеңе сатып алмадым."],
+  ["lm04","long_mix","Если честно, бұл проект бойынша сроктар өте қысқа, команданың бәрі перегружен, сондықтан дедлайнды бір аптаға перенести ету керек деп ойлаймын."],
+  ["lm05","long_mix","Бүгін вебинар болады, ссылканы группаға скинул, кім подключиться ете алмаса, записьті кейін ютубқа загрузить етеміз."],
+  ["lm06","long_mix","Складтағы инвентаризацияны бітіру керек, барлық ноутбуктер мен мониторлардың серийный номерлерін таблицаға енгізіп шық."],
+  ["lm07","long_mix","Мамам звонил, кешке қонаққа келеді деді, сондықтан магазиннен торт, жеміс және шырын алып, үйді быстренько жинап қоюымыз керек."],
+  ["lm08","long_mix","Жаңа сотрудник келді, оған доступ беру керек: почта, корпоративный чат, папкалар және принтерге подключение, бәрін бүгін настроить етіп бер."],
+];
+const CAT_NAMES = { kk: "Казахский", mix: "Казахский + русский", long_kk: "Длинная · казахский", long_mix: "Длинная · казахский + русский" };
+
+// PURE-START — без DOM, проверяется в selftest.mjs
+function crc32(buf) {
+  let c, crc = 0xFFFFFFFF;
+  for (let i = 0; i < buf.length; i++) {
+    c = (crc ^ buf[i]) & 0xFF;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    crc = (crc >>> 8) ^ c;
+  }
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+// ZIP без сжатия (store): WAV всё равно почти не жмётся, а библиотека не нужна.
+function makeZip(files) { // files: [{name, data: Uint8Array}]
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.data), n = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); // UTF-8 имена
+    lh.setUint32(14, crc, true); lh.setUint32(18, n, true); lh.setUint32(22, n, true); lh.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(lh.buffer), name, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, n, true); ch.setUint32(24, n, true); ch.setUint16(28, name.length, true);
+    ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), name);
+    offset += 30 + name.length + n;
+  }
+  const cdSize = central.reduce((s, p) => s + p.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  const all = [...parts, ...central, new Uint8Array(end.buffer)];
+  const out = new Uint8Array(all.reduce((s, p) => s + p.length, 0));
+  let p = 0; for (const a of all) { out.set(a, p); p += a.length; }
+  return out;
+}
+function encodeWav(samples, rate) { // Float32Array mono → 16-bit PCM WAV
+  const dv = new DataView(new ArrayBuffer(44 + samples.length * 2));
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); dv.setUint32(4, 36 + samples.length * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+  w(36, "data"); dv.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    dv.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+  }
+  return new Uint8Array(dv.buffer);
+}
+// АРУ браузера выключено, встроенные микрофоны пишут ~−45 дБ: поднимаем пик до 0.7. Шум растёт вместе с речью — SNR тот же.
+function normalize(pcm, peak) {
+  const g = Math.min(50, 0.7 / Math.max(peak, 1e-9));
+  return g > 1 ? pcm.map(v => v * g) : pcm;
+}
+// PURE-END
+
+const RATE = 16000; // стандарт для STT-моделей
+const $ = id => document.getElementById(id);
+const wavs = {}; // id → Uint8Array (WAV)
+let idx = 0, recorder = null, stream = null, audio = null;
+
+function render() {
+  const [id, cat, text] = PHRASES[idx];
+  $("cat").textContent = `${idx + 1} / ${PHRASES.length} · ${CAT_NAMES[cat]}`;
+  $("phrase").textContent = text;
+  $("playBtn").disabled = !wavs[id];
+  $("prevBtn").disabled = idx === 0;
+  $("nextBtn").disabled = idx === PHRASES.length - 1;
+  const done = Object.keys(wavs).length;
+  $("prog").max = PHRASES.length; $("prog").value = done;
+  $("zipBtn").disabled = done === 0;
+  [...$("list").children].forEach((li, i) => {
+    li.classList.toggle("done", !!wavs[PHRASES[i][0]]);
+    li.classList.toggle("cur", i === idx);
+  });
+}
+function go(i) { if (recorder) return; idx = Math.max(0, Math.min(PHRASES.length - 1, i)); render(); }
+
+async function startRec() {
+  const bad = !/^[a-z0-9_]+$/.test($("speaker").value);
+  $("speaker").setAttribute("aria-invalid", bad); $("status").classList.toggle("err", bad);
+  if (bad) { $("status").textContent = "⚠ Сначала впишите имя латиницей (a-z, 0-9, _) — запись не началась."; $("speaker").focus(); return; }
+  try {
+    // Шумодав, эхоподавление и АРУ браузера выключены: бенчу нужен сырой звук, шумоподавление будет отдельным шагом.
+    stream ??= await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+  } catch (e) { $("status").textContent = "Нет доступа к микрофону: " + e.message; return; }
+  const chunks = [], id = PHRASES[idx][0];
+  recorder = new MediaRecorder(stream);
+  recorder.ondataavailable = e => chunks.push(e.data);
+  const n = `№${idx + 1}: `; // обработка идёт после «Стоп», когда на экране уже может быть другая фраза
+  recorder.onstop = async () => {
+    try {
+      const raw = await new Blob(chunks).arrayBuffer();
+      const decoded = await new AudioContext().decodeAudioData(raw);
+      if (decoded.duration < 0.5) { $("status").textContent = n + "Слишком коротко, запишите ещё раз."; return; }
+      const off = new OfflineAudioContext(1, Math.ceil(decoded.duration * RATE), RATE);
+      const src = off.createBufferSource(); src.buffer = decoded; src.connect(off.destination); src.start();
+      const pcm = (await off.startRendering()).getChannelData(0);
+      const peak = pcm.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+      wavs[id] = encodeWav(normalize(pcm, peak), RATE);
+      $("status").textContent = n + `Сохранено (${decoded.duration.toFixed(1)} с).` + (peak < 0.01 ? " ⚠ Почти ничего не слышно — проверьте микрофон и перезапишите." : peak >= 0.99 ? " ⚠ Звук перегружен — отодвиньтесь подальше." : "");
+      render();
+    } catch (e) { $("status").textContent = n + "Не удалось обработать запись: " + e.message; }
+  };
+  recorder.start();
+  $("recBtn").textContent = "■ Стоп"; $("recBtn").className = "rec";
+  $("status").textContent = "Идёт запись…";
+}
+// recorder обнуляем сразу на «Стоп», а не в onstop: иначе → и «Дальше» молча игнорировались, пока запись обрабатывается.
+function toggleRec() {
+  if (!recorder) return startRec();
+  recorder.stop(); recorder = null;
+  $("recBtn").textContent = "● Записать"; $("recBtn").className = "primary";
+  $("status").textContent = "Обрабатываю…";
+}
+
+$("speaker").oninput = e => { e.target.value = e.target.value.toLowerCase().replace(/\s+/g, "_"); e.target.removeAttribute("aria-invalid"); };
+$("recBtn").onclick = toggleRec;
+$("prevBtn").onclick = () => go(idx - 1);
+$("nextBtn").onclick = () => go(idx + 1);
+$("playBtn").onclick = () => {
+  audio?.pause();
+  audio = new Audio(URL.createObjectURL(new Blob([wavs[PHRASES[idx][0]]], { type: "audio/wav" })));
+  audio.play();
+};
+$("zipBtn").onclick = () => {
+  const spk = $("speaker").value || "unknown", enc = new TextEncoder(), files = [], lines = [];
+  for (const [id, cat, text] of PHRASES) {
+    if (!wavs[id]) continue;
+    const name = `${spk}/${spk}_${id}.wav`;
+    files.push({ name, data: wavs[id] });
+    // Поля как в refs.json бенча (tool/kk_bench_score.dart): группа = kind/cond → категория по каждому диктору.
+    lines.push(JSON.stringify({ file: `${spk}_${id}.wav`, text, kind: cat, cond: spk, speaker: spk, id }));
+  }
+  files.push({ name: `${spk}/manifest.jsonl`, data: enc.encode(lines.join("\n") + "\n") });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([makeZip(files)], { type: "application/zip" }));
+  a.download = `kk-bench_${spk}.zip`; a.click();
+};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.code === "Space") { e.preventDefault(); toggleRec(); }
+  else if (e.code === "ArrowRight") go(idx + 1);
+  else if (e.code === "ArrowLeft") go(idx - 1);
+});
+window.addEventListener("beforeunload", e => { if (Object.keys(wavs).length) e.preventDefault(); });
+
+PHRASES.forEach(([, , text], i) => {
+  const li = document.createElement("li"); li.textContent = text; li.onclick = () => go(i); $("list").append(li);
+});
+render();
+</script>
+</body>
+</html>

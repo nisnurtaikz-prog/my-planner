@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Меню по удержанию иконки (wiki android-widgets «Лонгтап-меню»); ссылки разбирает shell.dart (fromWidget). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="search" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_search">
+        <intent android:action="es.antonborri.home_widget.action.LAUNCH" android:data="myplanner://search"
+            android:targetPackage="dev.myplanner.my_planner" android:targetClass="dev.myplanner.my_planner.MainActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="plans" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_plans">
+        <intent android:action="es.antonborri.home_widget.action.LAUNCH" android:data="myplanner://plans"
+            android:targetPackage="dev.myplanner.my_planner" android:targetClass="dev.myplanner.my_planner.MainActivity"/>
+    </shortcut>
+    <shortcut android:shortcutId="add" android:icon="@mipmap/ic_launcher" android:shortcutShortLabel="@string/sc_add">
+        <intent android:action="es.antonborri.home_widget.action.LAUNCH" android:data="myplanner://add"
+            android:targetPackage="dev.myplanner.my_planner" android:targetClass="dev.myplanner.my_planner.MainActivity"/>
+    </shortcut>
+</shortcuts>

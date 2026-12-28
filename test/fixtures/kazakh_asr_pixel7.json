@@ -1,0 +1,38 @@
+[
+  {
+    "file": "synthetic-kk-KZ-AigulNeural-0.wav",
+    "text": "саға тоғызда дәрігерге бару",
+    "audioSeconds": 2.832,
+    "elapsedMs": 2394
+  },
+  {
+    "file": "synthetic-kk-KZ-AigulNeural-1.wav",
+    "text": "сақтау керек ертең кітап сатып алу",
+    "audioSeconds": 3.552,
+    "elapsedMs": 2413
+  },
+  {
+    "file": "synthetic-kk-KZ-AigulNeural-2.wav",
+    "text": "жазып қой ертең сағат тоғызда дәрігерге бару",
+    "audioSeconds": 4.032,
+    "elapsedMs": 2845
+  },
+  {
+    "file": "synthetic-kk-KZ-DauletNeural-0.wav",
+    "text": "сағат тоғызда дәрігерге бару",
+    "audioSeconds": 2.712,
+    "elapsedMs": 2394
+  },
+  {
+    "file": "synthetic-kk-KZ-DauletNeural-1.wav",
+    "text": "сақтау керек ертең кітап сатып алу",
+    "audioSeconds": 3.408,
+    "elapsedMs": 2443
+  },
+  {
+    "file": "synthetic-kk-KZ-DauletNeural-2.wav",
+    "text": "жазып қой ертең сағат тоғызда дәрігерге бару",
+    "audioSeconds": 3.792,
+    "elapsedMs": 2838
+  }
+]

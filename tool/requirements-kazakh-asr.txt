@@ -1,0 +1,8 @@
+torch==2.6.0
+openai-whisper==20250625
+onnx==1.17.0
+onnxruntime==1.20.1
+safetensors
+huggingface-hub
+numba==0.61.2
+numpy==2.2.6

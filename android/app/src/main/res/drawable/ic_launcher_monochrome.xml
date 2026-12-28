@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Тематическая иконка Android 13+: система берёт только форму (альфу). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4.5"
+        android:pathData="M54,32.25a21.75,21.75 0,1 1,0 43.5a21.75,21.75 0,1 1,0 -43.5z"/>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M43.5,54.5 L50.5,61.5 L65,47"/>
+</vector>

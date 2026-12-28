@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_bg_mask" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center_vertical" android:padding="14dp">
+        <TextView android:id="@+id/status_date" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Статус дня" android:textSize="14sp"/>
+        <TextView android:id="@+id/status_tasks" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Задачи: 0" android:layout_marginTop="4dp" android:textSize="17sp" android:textStyle="bold"/>
+        <TextView android:id="@+id/status_habits" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Привычки: 0" android:textSize="17sp" android:textStyle="bold"/>
+    </LinearLayout>
+</FrameLayout>
