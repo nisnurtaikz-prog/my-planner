@@ -54,10 +54,14 @@ class Env {
   static Future<Directory> backupsDir() async =>
       Directory(p.join((await getApplicationDocumentsDirectory()).path, '${await _prefix()}backups')).create(recursive: true);
 
-  /// Дубль копий в «Загрузках»: переживает удаление приложения. Демо-режим не дублируется.
+  /// Папка обычных копий даже при включённом демо: туда — копия демо перед его стиранием.
+  static Future<Directory> mainBackupsDir() async =>
+      Directory(p.join((await getApplicationDocumentsDirectory()).path, 'backups')).create(recursive: true);
+
+  /// Дубль копий в «Загрузках»: переживает удаление приложения. Демо-режим не дублируется, кроме копии перед выключением ([demo]).
   /// shortcut: путь основного пользователя Android; на 10 и ниже запись в него не пройдёт (копия останется только в приложении).
-  static Future<Directory?> publicBackupsDir() async =>
-      Platform.isAndroid && !await isDemo() ? Directory('/storage/emulated/0/Download/Мой планировщик') : null;
+  static Future<Directory?> publicBackupsDir({bool demo = false}) async =>
+      Platform.isAndroid && (demo || !await isDemo()) ? Directory('/storage/emulated/0/Download/Мой планировщик') : null;
 
   /// Скачанные .ics веб-календарей (#61) — кэш на случай офлайна.
   static Future<Directory> webcalDir() async =>

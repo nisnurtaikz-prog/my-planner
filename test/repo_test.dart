@@ -411,6 +411,27 @@ void main() {
     expect(await f.exists(), isTrue);
   });
 
+  test('копии: пустая база не дублируется в общую папку, копии демо не вытесняют обычные', () async {
+    final b = Backup(repo, Directory(p.join(dir.path, 'files')));
+    final bd = Directory(p.join(dir.path, 'backups')), pub = Directory(p.join(dir.path, 'pub'));
+    final scanned = <String>[];
+    Backup.onMirrored = (f) => scanned.add(p.basename(f));
+    addTearDown(() => Backup.onMirrored = null);
+    expect(await b.daily(bd, DateTime(2026, 12, 1, 9, 0), appVersion: 't', mirror: pub), isNotNull);
+    expect(await Backup.list(pub), isEmpty);
+    await repo.saveTask(Task(title: 'Есть что хранить'));
+    await b.daily(bd, DateTime(2026, 12, 2, 9, 0), appVersion: 't', mirror: pub);
+    expect(scanned, ['planner-2026-12-02-0900.zip']); // о пустой, которой в папке нет, системе не сообщаем
+    for (var i = 0; i < 12; i++) {
+      await b.saveTo(bd, DateTime(2026, 12, 3, 9, i), appVersion: 't', mirror: pub, prefix: demoPrefix);
+    }
+    expect([for (final f in await Backup.list(pub)) p.basename(f.path)], ['planner-2026-12-02-0900.zip']);
+    expect((await Backup.list(bd)).length, 2);
+    expect((await Backup.list(pub, prefix: demoPrefix)).length, backupKeep);
+    // копия демо того же дня не отменяет ежедневную
+    expect(await b.daily(bd, DateTime(2026, 12, 3, 10, 0), appVersion: 't', mirror: pub), isNotNull);
+  });
+
   test('копии на устройстве: ежедневная — раз в день, хранятся последние 10', () async {
     final b = Backup(repo, Directory(p.join(dir.path, 'files')));
     final bd = Directory(p.join(dir.path, 'backups'));

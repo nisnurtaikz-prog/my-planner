@@ -17,13 +17,15 @@ class BackupError implements Exception {
 }
 
 const backupFormat = 'my_planner_backup';
+const backupPrefix = 'planner-', demoPrefix = 'demo-';
 
 /// Wiki: на устройстве хранятся последние 10 копий.
 const backupKeep = 10;
 
 /// Имя копии: planner-ГГГГ-ММ-ДД-ЧЧММ.zip — по имени сортируется по времени.
-String backupName(DateTime d) =>
-    'planner-${LocalDate.fromDateTime(d)}-${LocalTime(d.hour, d.minute).toString().replaceAll(':', '')}.zip';
+/// Копии демо ([demoPrefix]) хранятся отдельно: в счёт обычных не идут и их не вытесняют.
+String backupName(DateTime d, {String prefix = backupPrefix}) =>
+    '$prefix${LocalDate.fromDateTime(d)}-${LocalTime(d.hour, d.minute).toString().replaceAll(':', '')}.zip';
 
 
 /// Резервная копия: ZIP { data.json, files/<имя> }. data.json содержит SHA-256 таблиц.
@@ -31,6 +33,9 @@ class Backup {
   final Repo repo;
   final Directory filesDir; // где лежат вложения
   Backup(this.repo, this.filesDir);
+
+  /// Файл появился в общей папке: Android надо попросить его проиндексировать, иначе в окне выбора файла его не видно.
+  static void Function(String path)? onMirrored;
 
   Future<List<int>> export({required String appVersion}) async {
     final tables = <String, List<Map<String, Object?>>>{};
@@ -61,29 +66,30 @@ class Backup {
   }
 
   /// Копии в папке устройства, новые сверху.
-  static Future<List<File>> list(Directory dir) async {
+  static Future<List<File>> list(Directory dir, {String prefix = backupPrefix}) async {
     if (!await dir.exists()) return [];
     final fs = [
       await for (final f in dir.list())
-        if (f is File && p.basename(f.path).startsWith('planner-') && f.path.endsWith('.zip')) f
+        if (f is File && p.basename(f.path).startsWith(prefix) && f.path.endsWith('.zip')) f
     ]..sort((a, b) => p.basename(b.path).compareTo(p.basename(a.path)));
     return fs;
   }
 
   /// Сохранить копию в папку устройства и оставить [backupKeep] последних.
   /// [mirror] — дубль в общую папку, переживающую удаление приложения; её сбой копию не отменяет.
-  Future<File> saveTo(Directory dir, DateTime now, {required String appVersion, Directory? mirror}) async {
+  Future<File> saveTo(Directory dir, DateTime now, {required String appVersion, Directory? mirror, String prefix = backupPrefix}) async {
     await dir.create(recursive: true);
-    final f = File(p.join(dir.path, backupName(now)));
+    final f = File(p.join(dir.path, backupName(now, prefix: prefix)));
     await f.writeAsBytes(await export(appVersion: appVersion), flush: true);
-    for (final old in (await list(dir)).skip(backupKeep)) {
+    for (final old in (await list(dir, prefix: prefix)).skip(backupKeep)) {
       await old.delete();
     }
     if (mirror != null) {
       try {
         await mirror.create(recursive: true);
-        await f.copy(p.join(mirror.path, p.basename(f.path)));
-        for (final old in (await list(mirror)).skip(backupKeep)) {
+        final pub = await f.copy(p.join(mirror.path, p.basename(f.path)));
+        onMirrored?.call(pub.path);
+        for (final old in (await list(mirror, prefix: prefix)).skip(backupKeep)) {
           await old.delete();
         }
       } catch (_) {} // нет доступа к общей папке (Android 10 и ниже) — остаётся копия в папке приложения
@@ -95,7 +101,15 @@ class Backup {
   Future<File?> daily(Directory dir, DateTime now, {required String appVersion, Directory? mirror}) async {
     final today = 'planner-${LocalDate.fromDateTime(now)}-';
     if ((await list(dir)).any((f) => p.basename(f.path).startsWith(today))) return null;
-    return saveTo(dir, now, appVersion: appVersion, mirror: mirror);
+    // Пустая база (сразу после переустановки) в общую папку не идёт — иначе за 10 дней вытеснит хорошие копии.
+    return saveTo(dir, now, appVersion: appVersion, mirror: await _empty() ? null : mirror);
+  }
+
+  Future<bool> _empty() async {
+    for (final t in const ['tasks', 'projects', 'habits']) {
+      if ((await repo.db.query(t, limit: 1)).isNotEmpty) return false;
+    }
+    return true;
   }
 
   /// Проверяет целостность до каких-либо изменений; затем атомарно заменяет данные.

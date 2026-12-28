@@ -5,6 +5,7 @@ import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.media.MediaScannerConnection
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.PowerManager
@@ -129,6 +130,11 @@ class MainActivity : FlutterFragmentActivity() {
                 "keepOn" -> {
                     if (call.arguments as Boolean) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    result.success(null)
+                }
+                // Копия в «Загрузках»: без индексации её не видно в системном окне выбора файла.
+                "scan" -> {
+                    MediaScannerConnection.scanFile(this, arrayOf(call.arguments as String), null, null)
                     result.success(null)
                 }
                 // Вход через ChatGPT: Custom Tab поверх нашей задачи — процесс не засыпает, пока ждёт ответ браузера.

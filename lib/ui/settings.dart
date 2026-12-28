@@ -126,7 +126,7 @@ class SettingsScreen extends StatelessWidget {
                         leading: Icon(icon, size: Sz.iconSmall, color: c.pal.textSecondary),
                         title: Text(title, style: Ty.body.copyWith(color: c.pal.text)),
                         trailing: Icon(LucideIcons.chevronRight, size: 18, color: c.pal.textSecondary),
-                        onTap: () => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => _section(title))),
+                        onTap: () => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => _section(have.toList().indexOf(title)))),
                       ),
                 ]),
               ],
@@ -134,12 +134,16 @@ class SettingsScreen extends StatelessWidget {
         }),
       );
 
-  Widget _section(String title) => Scaffold(
-        appBar: AppBar(title: Builder(builder: (c) => Text(title, style: Ty.title.copyWith(color: c.pal.text)))),
-        body: ListenableBuilder(
-            listenable: app,
-            builder: (c, _) => ListView(padding: const EdgeInsets.only(bottom: 32), children: _sections(c)[title] ?? const [])),
-      );
+  /// Раздел — по номеру, а не по названию: загруженная копия может сменить язык при открытой странице.
+  Widget _section(int i) => ListenableBuilder(
+      listenable: app,
+      builder: (c, _) {
+        final e = _sections(c).entries.elementAt(i);
+        return Scaffold(
+          appBar: AppBar(title: Text(e.key, style: Ty.title.copyWith(color: c.pal.text))),
+          body: ListView(padding: const EdgeInsets.only(bottom: 32), children: e.value),
+        );
+      });
 
   List<Widget> _items(BuildContext context) {
     final s = app.store;
@@ -358,7 +362,11 @@ class SettingsScreen extends StatelessWidget {
             ? tr('Показаны примеры. Выключите — вернутся ваши данные, демо сотрётся')
             : tr('Примеры задач, проектов и привычек в отдельной базе. Ваши данные не меняются, их напоминания не приходят, пока демо включено')),
         value: app.demo,
-        onChanged: (v) => _guard(context, () => app.setDemo(v), v ? tr('Демо-режим включён') : tr('Ваши данные снова на месте')),
+        onChanged: (v) async {
+          if (!v && !await _confirmDemoOff(context)) return;
+          if (!context.mounted) return;
+          await _guard(context, () => app.setDemo(v), v ? tr('Демо-режим включён') : tr('Ваши данные снова на месте. Копия демо — в списке «Загрузить копию»'));
+        },
       ),
     ];
   }
@@ -383,8 +391,26 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<bool> _confirmDemoOff(BuildContext context) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr('Выключить демо?')),
+          content: Text(tr('Всё, что есть в демо, сотрётся — и задачи, которые вы добавили сами. Перед этим сохранится копия: '
+              'её можно вернуть через «Загрузить копию».')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Отмена'))),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Выключить демо'))),
+          ],
+        ),
+      ) ??
+      false;
+
   Future<void> _restore(BuildContext context) async {
-    final files = await Backup.list(await Env.backupsDir());
+    final files = [
+      ...await Backup.list(await Env.backupsDir()),
+      ...await Backup.list(await Env.mainBackupsDir(), prefix: demoPrefix),
+    ];
     if (!context.mounted) return;
     // null — «Из файла…»; отмена диалога — false.
     final Object? pick = await showDialog<Object>(
@@ -427,10 +453,10 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// «planner-2026-12-09-0930.zip» → «09.12.2026, 09:30».
+/// «planner-2026-12-09-0930.zip» → «09.12.2026, 09:30»; копия демо — с пометкой.
 String _backupLabel(File f) {
-  final m = RegExp(r'planner-(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)').firstMatch(f.path);
-  return m == null ? f.uri.pathSegments.last : '${m[3]}.${m[2]}.${m[1]}, ${m[4]}:${m[5]}';
+  final m = RegExp(r'(planner|demo)-(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)').firstMatch(f.path);
+  return m == null ? f.uri.pathSegments.last : '${m[4]}.${m[3]}.${m[2]}, ${m[5]}:${m[6]}${m[1] == 'demo' ? ' · ${tr('Демо')}' : ''}';
 }
 
 class _Cancelled implements Exception {

@@ -13,6 +13,7 @@ import 'core/ics.dart';
 import 'core/model.dart';
 import 'core/store.dart';
 import 'data/demo.dart';
+import 'data/backup.dart';
 import 'data/repo.dart';
 import 'services/env.dart';
 import 'services/device_calendars.dart';
@@ -142,6 +143,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final look = {for (final k in _lookKeys) if (store.settings[k] != null) k: store.settings[k]!};
     // Напоминания своих задач на время демо снимаем, при возврате сверка поставит их заново.
     if (on) await Notifier.rescheduleAll(repo);
+    // В демо могли вести настоящие задачи: сначала копия, не вышла — исключение, и демо не стирается.
+    if (!on) {
+      await Backup(repo, await Env.filesDir()).saveTo(await Env.mainBackupsDir(), DateTime.now(),
+          appVersion: '1.0.0', mirror: await Env.publicBackupsDir(demo: true), prefix: demoPrefix);
+    }
     repo = await Env.setDemo(on);
     demo = on;
     if (on) {

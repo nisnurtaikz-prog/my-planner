@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show LicenseRegistry, LicenseEntryWithLineBreaks;
 import 'package:flutter/services.dart';
@@ -37,6 +39,9 @@ Future<void> main() async {
   () async {
     await app.repo.sweepFiles(await Env.filesDir());
   }().catchError((_) {});
+  if (Platform.isAndroid) {
+    Backup.onMirrored = (path) => const MethodChannel('dev.myplanner/system').invokeMethod<void>('scan', path).catchError((_) {});
+  }
   // Ежедневная копия при запуске (wiki: rezervnoe-kopirovanie); сбой копии не мешает работе.
   if (app.store.flag('autoBackup', true)) {
     () async {
