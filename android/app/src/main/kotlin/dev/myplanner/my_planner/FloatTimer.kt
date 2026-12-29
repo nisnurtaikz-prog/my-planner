@@ -53,6 +53,7 @@ object FloatTimer {
     fun show(c: Context, s: Map<*, *>): Boolean {
         if (!allowed(c)) return false
         ctx = c.applicationContext
+        state = s // build берёт отсюда подписи кнопок
         if (root == null) build()
         update(s)
         return true
@@ -96,6 +97,7 @@ object FloatTimer {
         play.text = if (running) "❚❚" else "▶"
     }
 
+    private fun str(k: String) = state[k] as? String ?: ""
     private fun num(k: String) = (state[k] as? Number)?.toLong() ?: 0L
 
     @SuppressLint("ClickableViewAccessibility")
@@ -120,14 +122,14 @@ object FloatTimer {
             layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
             setOnClickListener { action() }
         }
-        play = btn("❚❚", "Пауза") { send("toggle") }
+        play = btn("❚❚", str("pauseText")) { send("toggle") }
         buttons = LinearLayout(c).apply {
             orientation = LinearLayout.HORIZONTAL
             visibility = View.GONE
             addView(play)
-            addView(btn("■", "Стоп") { send("stop") })
-            addView(btn("⤢", "Открыть приложение") { openApp() })
-            addView(btn("✕", "Закрыть окно") { hide() }) // таймер продолжает идти (wiki)
+            addView(btn("■", str("stopText")) { send("stop") })
+            addView(btn("⤢", str("openText")) { openApp() })
+            addView(btn("✕", str("closeText")) { hide() }) // таймер продолжает идти (wiki)
         }
         root = LinearLayout(c).apply {
             orientation = LinearLayout.VERTICAL

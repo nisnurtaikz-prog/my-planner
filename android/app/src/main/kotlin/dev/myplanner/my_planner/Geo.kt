@@ -127,13 +127,13 @@ object Geo {
         val n = NotificationCompat.Builder(ctx, "reminders_v1") // канал создаёт Dart (chReminders)
             .setSmallIcon(R.drawable.ic_stat_notify)
             .setContentTitle(z.getString("title"))
-            .setContentText((if (z.getBoolean("enter")) "Вы пришли: " else "Вы ушли: ") + z.optString("label"))
+            .setContentText(z.optString("text", z.optString("label"))) // без text — зоны, сохранённые до обновления приложения
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pi)
             .setAutoCancel(true)
-            .addAction(0, "Выполнить", action(ctx, DONE, id))
-            .addAction(0, "Отложить", action(ctx, SNOOZE, id))
+            .addAction(0, z.optString("doneText", "Выполнить"), action(ctx, DONE, id))
+            .addAction(0, z.optString("snoozeText", "Отложить"), action(ctx, SNOOZE, id))
             .build()
         (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify("geo", nid, n)
     }

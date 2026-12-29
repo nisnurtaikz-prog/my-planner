@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'i18n.dart';
 import 'model.dart';
 import 'store.dart';
 
@@ -32,8 +33,11 @@ List<Map<String, Object?>> activeGeofences(Store s, List<Map<String, Object?>> r
         if (s.task(r['task_id'] as String) case final t? when t.status == TaskStatus.open && t.isActive && !t.isTemplate)
           {
             'id': t.id,
-            'title': hideTitles ? 'Напоминание' : t.encrypted ? 'Защищённая задача' : t.title,
-            'label': r['label'],
+            'title': hideTitles ? tr('Напоминание') : t.encrypted ? tr('Защищённая задача') : t.title,
+            // Тексты на языке приложения: Geo.kt показывает уведомление без Dart.
+            'text': r['on_enter'] == 1 ? tr('Вы пришли: {0}', [r['label']]) : tr('Вы ушли: {0}', [r['label']]),
+            'doneText': tr('Выполнить'),
+            'snoozeText': tr('Отложить'),
             'lat': r['lat'],
             'lng': r['lng'],
             'radius': r['radius_m'],

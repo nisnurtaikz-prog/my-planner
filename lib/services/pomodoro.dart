@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../app_state.dart';
+import '../core/i18n.dart';
 import '../core/model.dart' show nowMs;
 import '../core/pomodoro.dart';
 import '../ui/tokens.dart' show pomodoroColor, pomodoroBreakColor;
@@ -178,6 +179,11 @@ class Pomodoro extends ChangeNotifier {
         'done': state.done,
         'every': cfg.longEvery,
         'color': (floatWatch || state.isWork ? pomodoroColor : pomodoroBreakColor).toARGB32(),
+        // подписи кнопок для TalkBack
+        'pauseText': tr('Пауза'),
+        'stopText': tr('Остановить'),
+        'openText': tr('Открыть приложение'),
+        'closeText': tr('Закрыть окно'),
       };
 
   /// Кнопка «Плавающий таймер». false — нет разрешения «Поверх других приложений».

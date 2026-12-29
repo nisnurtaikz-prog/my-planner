@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../core/i18n.dart';
+
 /// Подписка на веб-календарь (#61). Список хранится в настройке `webCals` — на этом устройстве (wiki).
 class WebCal {
   String id, url, name;
@@ -49,7 +51,7 @@ Uri normalizeCalUrl(String raw) {
   if (s.toLowerCase().startsWith('webcal://')) s = 'https://${s.substring(9)}';
   final u = Uri.tryParse(s);
   if (u == null || !(u.scheme == 'https' || u.scheme == 'http') || u.host.isEmpty) {
-    throw WebCalError('Это не ссылка. Нужен адрес вида https://…/calendar.ics');
+    throw WebCalError(tr('Это не ссылка. Нужен адрес вида https://…/calendar.ics'));
   }
   return u;
 }
@@ -60,10 +62,10 @@ Future<String> downloadIcs(Uri url) async {
   try {
     r = await http.get(url).timeout(const Duration(seconds: 30));
   } catch (_) {
-    throw WebCalError('Не удалось скачать: нет сети или сервер недоступен');
+    throw WebCalError(tr('Не удалось скачать: нет сети или сервер недоступен'));
   }
-  if (r.statusCode != 200) throw WebCalError('Сервер ответил ${r.statusCode} — проверьте ссылку и доступ к календарю');
+  if (r.statusCode != 200) throw WebCalError(tr('Сервер ответил {0} — проверьте ссылку и доступ к календарю', [r.statusCode]));
   final body = utf8.decode(r.bodyBytes, allowMalformed: true);
-  if (!body.contains('BEGIN:VCALENDAR')) throw WebCalError('По ссылке не календарь в формате iCal');
+  if (!body.contains('BEGIN:VCALENDAR')) throw WebCalError(tr('По ссылке не календарь в формате iCal'));
   return body;
 }

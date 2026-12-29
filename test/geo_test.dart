@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:my_planner/core/geo.dart';
+import 'package:my_planner/core/i18n.dart';
 import 'package:my_planner/core/model.dart';
 import 'package:my_planner/core/store.dart';
 
@@ -14,7 +15,7 @@ void main() {
         {'task_id': t.id, 'label': 'Магазин', 'lat': 43.2, 'lng': 76.9, 'radius_m': 300, 'on_enter': enter};
     final g = activeGeofences(s, [row(open, enter: 0), row(done), row(trash), row(arch), {...row(open), 'task_id': 'нет'}]);
     expect(g, [
-      {'id': open.id, 'title': 'Купить хлеб', 'label': 'Магазин', 'lat': 43.2, 'lng': 76.9, 'radius': 300, 'enter': false},
+      {'id': open.id, 'title': 'Купить хлеб', 'text': 'Вы ушли: Магазин', 'doneText': 'Выполнить', 'snoozeText': 'Отложить', 'lat': 43.2, 'lng': 76.9, 'radius': 300, 'enter': false},
     ]);
   });
 
@@ -23,6 +24,15 @@ void main() {
     final row = {'task_id': t.id, 'label': 'Дом', 'lat': 1.0, 'lng': 2.0, 'radius_m': 100, 'on_enter': 1};
     final g = activeGeofences(Store(tasks: [t]), [row], hideTitles: true);
     expect(g.single['title'], 'Напоминание');
+  });
+
+  test('геоуведомление на языке приложения', () {
+    lang = 'kk';
+    addTearDown(() => lang = 'ru');
+    final t = Task(title: 'Секрет');
+    final row = {'task_id': t.id, 'label': 'Үй', 'lat': 1.0, 'lng': 2.0, 'radius_m': 100, 'on_enter': 1};
+    final z = activeGeofences(Store(tasks: [t]), [row], hideTitles: true).single;
+    expect([z['title'], z['text'], z['doneText'], z['snoozeText']], ['Еске салу', 'Сіз келдіңіз: Үй', 'Орындау', 'Кейінге қалдыру']);
   });
 
   test('место ↔ строка БД', () {
