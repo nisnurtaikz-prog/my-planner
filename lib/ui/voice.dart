@@ -67,9 +67,10 @@ Future<bool> systemVoiceAvailable() async {
 
 /// Экран записи — слой Overlay, а не маршрут: Navigator.push отменил бы касание, и «＋» не узнал бы, что палец
 /// отпустили или увели. «Назад» ловится через PopEntry текущего маршрута. Завершится, когда экран записи закроется.
-/// [onText] — сказанное отдать вызывающему (чат ассистента), а не создавать задачу; send = false — «Изменить».
+/// [onText] — сказанное отдать вызывающему (чат ассистента), а не создавать задачу; heard — все варианты
+/// распознавания, send = false — «Изменить».
 Future<void> startVoice(BuildContext context, AppState app,
-    {Folder? folder, String? projectId, LocalDate? date, bool hold = false, void Function(String text, bool send)? onText}) {
+    {Folder? folder, String? projectId, LocalDate? date, bool hold = false, void Function(String text, List<String> heard, bool send)? onText}) {
   final nav = Navigator.of(context), route = ModalRoute.of(context);
   final done = Completer<void>();
   final back = _BackEntry();
@@ -108,7 +109,7 @@ _VoiceScreenState? _live;
 
 class _VoiceScreen extends StatefulWidget {
   const _VoiceScreen(this.app, this.folder, this.projectId, this.date, this.hold, this.nav, this.close, this.onText);
-  final void Function(String text, bool send)? onText;
+  final void Function(String text, List<String> heard, bool send)? onText;
   final bool hold;
   final NavigatorState nav;
   final VoidCallback close;
@@ -122,6 +123,7 @@ class _VoiceScreen extends StatefulWidget {
 
 class _VoiceScreenState extends State<_VoiceScreen> {
   String _text = '';
+  List<String> _heard = const []; // все варианты распознавания — модель выберет верный
   String? _message; // «Мы вас не расслышали :(» и т.п.; экран закроется сам
   double _level = 0;
   bool _finished = false, _restarting = false, _stopping = false;
@@ -164,13 +166,18 @@ class _VoiceScreenState extends State<_VoiceScreen> {
   }
 
   Future<void> _start() async {
-    // По умолчанию голос идёт AI-ассистенту через системный (Google) распознаватель, по-казахски — он берёт и
-    // русские слова. Без ключа ассистента — прежний ввод с выбранным способом.
+    // По умолчанию голос идёт AI-ассистенту: одну запись слушают казахская модель и Google (kk — берёт и русские слова),
+    // верную фразу собирает ассистент. Модель не скачана или Android старше 13 — только Google.
+    // Без ключа ассистента — прежний ввод с выбранным способом.
     final ai = Assistant(widget.app);
     _toAssistant = widget.onText != null ||
         (widget.app.store.flag('voiceAssistant', true) && await Assistant.readKey(ai.provider) != null);
     if (!mounted) return;
-    if (!_toAssistant) {
+    if (_toAssistant) {
+      final both = await KazakhAsr.isReady() && await GoogleAsr.available();
+      if (!mounted) return;
+      if (both) return _startKazakh(withGoogle: true);
+    } else {
       // модель ещё не скачана — как с любой нескачанной: системное распознавание или «Настройте голосовой ввод!»
       if (widget.app.store.setting('voiceEngine', 'system') == KazakhAsr.engine && await KazakhAsr.isReady()) return _startKazakh();
       final chosen = asrModel(widget.app.store.setting('voiceEngine', 'system'));
@@ -191,9 +198,9 @@ class _VoiceScreenState extends State<_VoiceScreen> {
     await _listen();
   }
 
-  Future<void> _startKazakh() async {
+  Future<void> _startKazakh({bool withGoogle = false}) async {
     setState(() => _loadingModel = true);
-    final session = KazakhSession();
+    final session = KazakhSession(withGoogle: withGoogle);
     _kk = session;
     try {
       await session.start(
@@ -249,6 +256,7 @@ class _VoiceScreenState extends State<_VoiceScreen> {
         if (!mounted || _finished) return;
         // Google сразу шлёт пустой «финальный» результат, а сессия продолжает слушать — его пропускаем.
         if (r.recognizedWords.trim().isEmpty) return;
+        _heard = [for (final a in r.alternates) a.recognizedWords];
         setState(() => _text = r.recognizedWords);
         if (r.finalResult) _done();
       },
@@ -325,8 +333,8 @@ class _VoiceScreenState extends State<_VoiceScreen> {
     if (t == null) return;
     _confirm = null;
     widget.close();
-    if (widget.onText case final f?) return f(t, send);
-    widget.nav.push(MaterialPageRoute(builder: (_) => AssistantScreen(widget.app, initial: t, autoSend: send)));
+    if (widget.onText case final f?) return f(t, _heard, send);
+    widget.nav.push(MaterialPageRoute(builder: (_) => AssistantScreen(widget.app, initial: t, heard: _heard, autoSend: send)));
   }
 
   void _release() {
@@ -347,6 +355,7 @@ class _VoiceScreenState extends State<_VoiceScreen> {
         if (!mounted || _finished) return;
         if (text.isEmpty) return _fail(tr('Мы вас не расслышали. Попробуйте ещё раз.'), 4);
         _text = text;
+        _heard = kk.heard;
         _done();
       } catch (e) {
         if (mounted && !_finished) _fail(tr('Ошибка распознавания: {0}', [e]), 5);
@@ -397,7 +406,7 @@ class _VoiceScreenState extends State<_VoiceScreen> {
                     child: Text(
                       _message ?? (_loadingModel || !_micReadySignalled
                           ? tr('Подготавливаю микрофон…\nДождитесь вибрации')
-                          : (_stopping && _kk != null ? tr('Распознаю казахскую речь…')
+                          : (_stopping && _kk != null ? (_toAssistant ? tr('Распознаю речь…') : tr('Распознаю казахскую речь…'))
                           : (_text.isEmpty ? (_toAssistant ? tr('Слушаю — скажите ассистенту\nАссистентке айтыңыз') : _kk != null ? tr('Слушаю — говорите по-казахски\nҚазақша сөйлеңіз') : tr('Слушаю — говорите!')) : _text))),
                       textAlign: TextAlign.center,
                       style: Ty.title.copyWith(color: _text.isEmpty || _message != null ? pal.textSecondary : pal.text),
@@ -799,8 +808,8 @@ class VoiceSettingsScreen extends StatelessWidget {
           children: [
             SwitchListTile(
               title: Text(tr('Голосом — AI-ассистенту')),
-              subtitle: Text(tr('Удержание «＋»: сказанное распознаёт Google (по-казахски, русские слова тоже) и '
-                  'выполняет ассистент — создаст, перенесёт, удалит. Нужны ключ ассистента и интернет; иначе — обычный ввод ниже.')),
+              subtitle: Text(tr('Удержание «＋»: сказанное распознают Google и казахская модель (если скачана), а '
+                  'ассистент выбирает верное и выполняет — создаст, перенесёт, удалит. Нужны вход в ассистента и интернет; иначе — обычный ввод ниже.')),
               value: s.flag('voiceAssistant', true),
               onChanged: (v) => app.setSetting('voiceAssistant', v ? '1' : '0'),
             ),

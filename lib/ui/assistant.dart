@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app_state.dart';
+import '../core/assistant_tools.dart';
 import '../services/chatgpt_auth.dart';
 import '../services/assistant.dart';
 import 'voice.dart';
@@ -12,10 +13,12 @@ import '../core/i18n.dart';
 /// AI-ассистент (wiki osnovnoe-ob-ai-assistante): чат, задачи меняет сразу, у каждого действия — «Отменить».
 /// Модель — по подписке ChatGPT (вход) или по API-ключу. Без входа и ключа — «Требуется настройка» (FEATURE_MATRIX #66: никаких фиктивных ответов).
 class AssistantScreen extends StatefulWidget {
-  const AssistantScreen(this.app, {this.initial, this.autoSend = true, super.key});
+  const AssistantScreen(this.app, {this.initial, this.heard = const [], this.autoSend = true, super.key});
   final AppState app;
   /// Сказанное голосом (удержание «＋») — отправляется сразу.
   final String? initial;
+  /// Варианты распознавания [initial].
+  final List<String> heard;
   /// false — сказанное только в поле ввода («Изменить» на экране записи).
   final bool autoSend;
   @override
@@ -45,7 +48,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     _checkKey();
     if (widget.initial case final t?) {
       _input.text = t;
-      if (widget.autoSend) WidgetsBinding.instance.addPostFrameCallback((_) => _send());
+      if (widget.autoSend) WidgetsBinding.instance.addPostFrameCallback((_) => _send(widget.heard));
     }
   }
 
@@ -63,7 +66,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
     super.dispose();
   }
 
-  Future<void> _send() async {
+  /// [heard] — варианты распознавания: уходят модели, в чате не видны. Исправленное руками шлём без них.
+  Future<void> _send([List<String> heard = const []]) async {
     final text = _input.text.trim();
     if (text.isEmpty || _busy) return;
     _input.clear();
@@ -73,7 +77,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
     });
     _toEnd();
     try {
-      final r = await _ai.send(text);
+      final r = await _ai.send(voiceText(text, heard));
       _msgs.add(_Msg(r.text, actions: r.actions));
     } on AssistantError catch (e) {
       _msgs.add(_Msg(e.message, error: true));
@@ -84,10 +88,10 @@ class _AssistantScreenState extends State<AssistantScreen> {
   }
 
   /// Микрофон: экран записи (Google, по-казахски), сказанное сразу уходит в этот чат.
-  void _voice() => startVoice(context, widget.app, onText: (t, send) {
+  void _voice() => startVoice(context, widget.app, onText: (t, heard, send) {
         if (!mounted) return;
         _input.text = t;
-        if (send) _send();
+        if (send) _send(heard);
       });
 
   void _toEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -137,6 +137,9 @@ class MainActivity : FlutterFragmentActivity() {
                     MediaScannerConnection.scanFile(this, arrayOf(call.arguments as String), null, null)
                     result.success(null)
                 }
+                // Голос ассистенту: та же запись, что слушает локальная модель, — ещё и системному распознавателю.
+                "canRecognize" -> result.success(GoogleAsr.available(this))
+                "recognize" -> GoogleAsr.recognize(this, call.arguments as ByteArray) { result.success(it) }
                 // Вход через ChatGPT: Custom Tab поверх нашей задачи — процесс не засыпает, пока ждёт ответ браузера.
                 "browse" -> {
                     val i = Intent(Intent.ACTION_VIEW, Uri.parse(call.arguments as String))

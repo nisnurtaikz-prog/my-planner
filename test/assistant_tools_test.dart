@@ -5,6 +5,14 @@ import 'package:my_planner/core/model.dart';
 import 'package:my_planner/core/store.dart';
 
 void main() {
+  test('голос: варианты распознавания — модели, без повторов и не больше четырёх', () {
+    expect(voiceText('Ертең нан ал', const []), 'Ертең нан ал');
+    expect(voiceText('Ертең нан ал', ['ертең нан ал', ' ']), 'Ертең нан ал');
+    expect(voiceText('Ертең нан ал', ['ертең нан ал', 'ертең нанал', 'ертең нан ал']),
+        'Ертең нан ал\n\n(Надиктовано голосом. Другие варианты распознавания этой же фразы: «ертең нанал».)');
+    expect('«'.allMatches(voiceText('a', ['b', 'c', 'd', 'e', 'f'])).length, 4);
+  });
+
   final mon = LocalDate(2026, 12, 14), wed = LocalDate(2026, 12, 16);
   final p = Project(title: 'Ремонт');
   final paint = Task(title: 'Купить краску', date: mon, projectId: p.id);

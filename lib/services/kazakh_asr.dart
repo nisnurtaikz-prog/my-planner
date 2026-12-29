@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
@@ -163,7 +164,7 @@ class KazakhVad {
     );
   }
   so.VoiceActivityDetector? _vad;
-  int? first, last;
+  final _spans = <(int, int)>[];
 
   /// True while Silero is inside speech (it ends 0.5 s after the last voiced window).
   bool accept(Float32List chunk) {
@@ -177,30 +178,72 @@ class KazakhVad {
   void _drain(so.VoiceActivityDetector vad) {
     while (!vad.isEmpty()) {
       final s = vad.front();
-      first ??= s.start;
-      last = s.start + s.samples.length;
+      _spans.add((s.start, s.start + s.samples.length));
       vad.pop();
     }
   }
 
-  /// The detected speech span plus 0.3 s each side; the whole recording if none.
+  /// Only the detected speech, see [speechOnly]; the whole recording if none.
   Float32List trim(Float32List all) {
     final vad = _vad;
     if (vad != null) { vad.flush(); _drain(vad); }
-    return trimSpan(all, first, last);
+    return speechOnly(all, _spans);
   }
 
   void free() { _vad?.free(); _vad = null; }
 }
 
-Float32List trimSpan(Float32List all, int? first, int? last) {
-  if (first == null || last == null) return all;
+/// Speech spans plus 0.3 s each side. Long pauses inside the phrase are cut too:
+/// after ~1.5 s of silence both Google and Whisper lost everything said before it.
+Float32List speechOnly(Float32List all, List<(int, int)> spans) {
+  if (spans.isEmpty) return all;
   const pad = 4800;
-  final end = math.min(all.length, last + pad), start = math.min(math.max(0, first - pad), end);
-  return Float32List.sublistView(all, start, end);
+  final out = <double>[];
+  var at = 0; // neighbouring margins must not repeat audio
+  for (final (first, last) in spans) {
+    final end = math.min(all.length, last + pad), start = math.min(math.max(at, first - pad), end);
+    out.addAll(Float32List.sublistView(all, start, end));
+    at = end;
+  }
+  return Float32List.fromList(out);
 }
 
+/// Системное распознавание готовой записи (GoogleAsr.kt): Android 13+, нужен интернет.
+class GoogleAsr {
+  static const _system = MethodChannel('dev.myplanner/system');
+
+  static Future<bool> available() async {
+    try {
+      return await _system.invokeMethod<bool>('canRecognize') ?? false;
+    } catch (_) {
+      return false; // iOS: канала нет
+    }
+  }
+
+  /// Все варианты фразы; не вышло — пусто: остаётся вариант локальной модели.
+  static Future<List<String>> recognize(Float32List samples) async {
+    final pcm = Int16List.fromList([for (final v in samples) (v * 32767).round().clamp(-32768, 32767)]);
+    try {
+      return await _system.invokeListMethod<String>('recognize', pcm.buffer.asUint8List()) ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+}
+
+/// Варианты двух распознавателей, первый — на экран. Обычно это Google: он знает и русские слова. Но в шуме он отдаёт
+/// обрывок («ға» вместо целой фразы) — тогда первой идёт локальная модель.
+List<String> mergeHeard(List<String> google, String kazakh) => [
+      if (google.isNotEmpty && google.first.length * 2 >= kazakh.length) google.first,
+      if (kazakh.isNotEmpty) kazakh,
+      ...google,
+    ];
+
 class KazakhSession {
+  /// [withGoogle] — ту же запись слушает и Google: ошибаются они по-разному, варианты обоих — в [heard].
+  KazakhSession({this.withGoogle = false});
+  final bool withGoogle;
+  List<String> heard = const [];
   final _mic = AudioRecorder();
   KazakhVad? _vad;
   SpeechGate gate = SpeechGate(); // replaced by the Silero gate before audio starts
@@ -258,7 +301,19 @@ class KazakhSession {
     var offset = 0;
     for (final c in _chunks) { all.setRange(offset, offset + c.length, c); offset += c.length; }
     _chunks.clear();
-    return KazakhAsr.transcribe(_dir, _vad?.trim(all) ?? all);
+    final speech = _vad?.trim(all) ?? all;
+    if (!withGoogle) return KazakhAsr.transcribe(_dir, speech);
+    Object? failed;
+    final local = KazakhAsr.transcribe(_dir, speech).catchError((Object e) {
+      failed = e;
+      return '';
+    });
+    final online = GoogleAsr.recognize(speech), kazakh = await local;
+    // Локальный вариант уже есть — плохую сеть долго не ждём.
+    final google = await online.timeout(const Duration(seconds: 3), onTimeout: () => const []);
+    if (google.isEmpty && failed != null) throw failed!;
+    heard = mergeHeard(google, kazakh);
+    return heard.firstOrNull ?? '';
   }
 
   Future<void> close() => _closing ??= _close();
